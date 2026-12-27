@@ -1,0 +1,27 @@
+# Godot generated/editor files
+.godot/
+.import/
+
+# Local builds and Android credentials
+build/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+local.properties
+
+# Local/editor/test artifacts
+Test_Report.txt
+tests/*_results.txt
+tests/*_results.log
+tests/*.log
+tests/intro_validation/
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
