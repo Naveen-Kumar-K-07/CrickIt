@@ -11,6 +11,8 @@ var wickets=0
 var striker=0
 var non_striker=1
 var next_batter=2
+var replacement_slot=-1
+var replacement_index=-1
 var max_balls=6
 var target=0
 var extras={"wide":0,"no_ball":0}
@@ -49,6 +51,8 @@ func setup(xi: Array,opposition: Array,overs: int,bat_code: String,bowl_code: St
 	striker=0
 	non_striker=1
 	next_batter=2
+	replacement_slot=-1
+	replacement_index=-1
 	extras={"wide":0,"no_ball":0}
 	history.clear()
 	last_over.clear()
@@ -134,6 +138,7 @@ func record(outcome: Dictionary,bowler_id: String,kind: String="legal") -> Dicti
 		stats[striker].dismissal="b "+str(f.name)
 		if next_batter<players.size():
 			striker=next_batter
+			replacement_index=next_batter
 			next_batter+=1
 	elif bat_runs%2==1:
 		swap_ends()
@@ -153,7 +158,21 @@ func record(outcome: Dictionary,bowler_id: String,kind: String="legal") -> Dicti
 		previous_bowler=active_bowler
 		active_bowler=""
 		if not completed: swap_ends()
+	if wicket and not completed:
+		replacement_slot=0 if striker==replacement_index else 1
 	return entry
+
+func choose_next_batter(index: int) -> bool:
+	if replacement_slot<0 or index<replacement_index or index>=players.size(): return false
+	# Swap only unused players and their untouched scorecard rows.
+	var old_player=players[replacement_index]
+	var old_stats=stats[replacement_index]
+	players[replacement_index]=players[index]
+	stats[replacement_index]=stats[index]
+	players[index]=old_player
+	stats[index]=old_stats
+	replacement_slot=-1
+	return true
 
 func swap_ends() -> void:
 	var old=striker

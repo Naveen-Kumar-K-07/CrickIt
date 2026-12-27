@@ -87,6 +87,8 @@ var ai_shot: Dictionary = {}
 var delivery_plan: Dictionary = {}
 var presentation: Node2D
 
+var selection_overlay: ColorRect
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	rng.randomize()
@@ -220,6 +222,7 @@ func _ready() -> void:
 	update_bowler_options()
 	refresh_score()
 	refresh_controls()
+	if not batting and not rules_test: show_player_selection(false)
 
 func team_color(code: String) -> Color:
 	for t in Catalog.LEAGUES[selection.league]:
@@ -314,7 +317,7 @@ func on_field_tap(event: InputEvent) -> void:
 		start_preview()
 
 func start_preview() -> void:
-	if paused or card_overlay!=null or preview_active or result_active: return
+	if paused or card_overlay!=null or preview_active or result_active or is_instance_valid(selection_overlay): return
 	if aim_active:
 		release_aim()
 		return
@@ -350,7 +353,7 @@ func draw_aim_track() -> void:
 		aim_track.draw_rect(Rect2(w*aim_position-3,-3,6,h+6),Color.WHITE)
 
 func begin_aim(index: int) -> void:
-	if paused or preview_active or result_active or score.completed or aim_active or batting:
+	if paused or preview_active or result_active or score.completed or aim_active or batting or is_instance_valid(selection_overlay):
 		return
 	aim_length=index
 	aim_elapsed=0.0
@@ -371,7 +374,7 @@ func release_aim() -> void:
 	start_delivery(int(plan.length),plan)
 
 func start_delivery(index: int, plan: Dictionary = {}) -> void:
-	if paused or preview_active or result_active or available_bowlers.is_empty() or score.completed:
+	if paused or preview_active or result_active or available_bowlers.is_empty() or score.completed or is_instance_valid(selection_overlay):
 		return
 	if not score.can_bowl(str(available_bowlers[selected_bowler].id)):
 		return
@@ -428,6 +431,7 @@ func preview_shot(index: int) -> void:
 	refresh_controls()
 
 func toggle_pause() -> void:
+	if is_instance_valid(selection_overlay): return
 	if paused:
 		if settings_overlay!=null or card_overlay!=null or is_instance_valid(exit_dialog):
 			return
@@ -560,6 +564,7 @@ func show_pause_settings() -> void:
 	menu_action(layout,"BACK TO PAUSE MENU",close_pause_settings,true)
 
 func handle_back() -> void:
+	if is_instance_valid(selection_overlay): return
 	if is_instance_valid(exit_dialog):
 		exit_dialog.hide()
 		exit_dialog.canceled.emit()
@@ -657,7 +662,7 @@ func refresh_score() -> void:
 	mode_title.text = ("BATTING  •  "+difficulty.to_upper()) if batting else "BOWLING  •  "+difficulty.to_upper()
 
 func refresh_controls() -> void:
-	var blocked = paused or preview_active or result_active
+	var blocked = paused or preview_active or result_active or is_instance_valid(selection_overlay)
 	next_button.disabled = blocked or card_overlay!=null
 	var tap_mode = batting and match_state.stage!=Rules.Stage.BREAK and match_state.stage!=Rules.Stage.FINISHED
 	next_button.visible = not tap_mode
@@ -668,7 +673,7 @@ func refresh_controls() -> void:
 	call_picker.disabled = blocked or score.completed
 	card_button.disabled = blocked or aim_active or card_overlay!=null
 	for b in buttons:
-		b.disabled = paused or score.completed or (not batting and (blocked or aim_active)) or (batting and (not preview_active or shot_index>=0 or result_active or not delivery.ball_in_flight()))
+		b.disabled = is_instance_valid(selection_overlay) or paused or score.completed or (not batting and (blocked or aim_active)) or (batting and (not preview_active or shot_index>=0 or result_active or not delivery.ball_in_flight()))
 
 func apply_outcome() -> void:
 	present_outcome()
@@ -741,6 +746,7 @@ func configure_innings() -> void:
 	update_bowler_options()
 	refresh_score()
 	refresh_controls()
+	if not batting and not rules_test: show_player_selection(false)
 
 func show_scorecard() -> void:
 	if card_overlay!=null: return
@@ -843,6 +849,9 @@ func animate_result(delta: float) -> void:
 			status.text=str(result.reason)+("" if batting else " • CHOOSE LENGTH")
 			if not batting: aim_label.text="Choose a bowling length"
 			update_bowler_options()
+			if not rules_test:
+				if batting and result.get("wicket",false): show_player_selection(true)
+				elif not batting and score.active_bowler=="": show_player_selection(false)
 		refresh_controls()
 
 func _process(delta: float) -> void:
@@ -951,3 +960,43 @@ func show_victory_screen() -> void:
 	if selection.has("fixture_id"):
 		menu_action(layout,"TOURNAMENT HUB",func(): back.emit())
 	menu_action(layout,"EXIT TO MAIN MENU",request_menu_exit,true)
+
+func show_player_selection(is_batter: bool) -> void:
+	if score.completed or is_instance_valid(selection_overlay): return
+	selection_overlay=overlay_screen()
+	selection_overlay.z_index=110
+	var layout=VBoxContainer.new()
+	layout.position=Vector2(240,32)
+	layout.size=Vector2(800,656)
+	selection_overlay.add_child(layout)
+	card_line(layout,"SELECT NEXT BATSMAN" if is_batter else "SELECT NEXT BOWLER",32,Color("ffcf65"))
+	card_line(layout,"Choose an eligible player to continue",20,Color.WHITE)
+	var scroll=ScrollContainer.new()
+	scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL
+	layout.add_child(scroll)
+	var list=VBoxContainer.new()
+	list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
+	if is_batter:
+		for i in range(score.replacement_index,score.players.size()):
+			var p: Dictionary=score.players[i]
+			menu_action(list,"%s • %s • Timing %s" % [p.name,p.role,p.timing],confirm_player_selection.bind(true,i))
+	else:
+		for i in range(available_bowlers.size()):
+			var p: Dictionary=available_bowlers[i]
+			var f: Dictionary=score.bowling_stats[str(p.id)]
+			var b=menu_action(list,"%s • %s • %d.%d ov • %d/%d" % [p.name,p.bowling,int(f.balls)/6,int(f.balls)%6,f.runs,f.wickets],confirm_player_selection.bind(false,i))
+			b.disabled=not score.can_bowl(str(p.id))
+	refresh_controls()
+
+func confirm_player_selection(is_batter: bool,index: int) -> void:
+	if is_batter:
+		if not score.choose_next_batter(index): return
+	else:
+		if not score.can_bowl(str(available_bowlers[index].id)): return
+		bowler_picker.select(index)
+		select_bowler(index)
+	selection_overlay.queue_free()
+	selection_overlay=null
+	refresh_score()
+	refresh_controls()

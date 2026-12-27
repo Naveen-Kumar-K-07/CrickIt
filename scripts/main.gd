@@ -124,6 +124,12 @@ func show_home_tab(active: String) -> void:
 	profile_label.text = "PLAYER  /  " + Profile.player_name
 	profile_label.add_theme_font_size_override("font_size", 22)
 	top.add_child(profile_label)
+	if active == "HOME":
+		var quit_button = Button.new()
+		quit_button.text = "EXIT"
+		quit_button.custom_minimum_size = Vector2(120,48)
+		quit_button.pressed.connect(confirm_game_exit)
+		top.add_child(quit_button)
 	var nav = HBoxContainer.new()
 	panel.add_child(nav)
 	for name_text in ["HOME","TOURNAMENT","PRACTICE","SETTINGS"]:
@@ -469,3 +475,16 @@ func show_practice_results(summary: Dictionary) -> void:
 	view.back.connect(show_practice_setup)
 	view.start_requested.connect(start_practice)
 	add_child(view)
+
+func confirm_game_exit() -> void:
+	var dialog = ConfirmationDialog.new()
+	dialog.title = "Exit CrickIt?"
+	dialog.dialog_text = "Are you sure you want to exit the game?"
+	dialog.ok_button_text = "EXIT"
+	dialog.cancel_button_text = "CANCEL"
+	add_child(dialog)
+	dialog.confirmed.connect(func():
+		Profile.save_profile()
+		get_tree().quit())
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered(Vector2i(480,200))

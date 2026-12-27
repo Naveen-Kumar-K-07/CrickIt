@@ -10,6 +10,10 @@ var keeper: int = 4
 var picked: int = 0
 var status: String = ""
 var body: VBoxContainer
+var squad_scroll: ScrollContainer
+var xi_scroll: ScrollContainer
+var squad_offset: int = 0
+var xi_offset: int = 0
 func _ready():
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	roster = Squads.roster(selection["home"])
@@ -47,6 +51,8 @@ func button(parent: Control, value: String, cb: Callable) -> Button:
 	parent.add_child(b)
 	return b
 func rebuild():
+	if is_instance_valid(squad_scroll): squad_offset = squad_scroll.scroll_vertical
+	if is_instance_valid(xi_scroll): xi_offset = xi_scroll.scroll_vertical
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -71,28 +77,42 @@ func rebuild():
 	row.add_child(left)
 	label(left,"AVAILABLE SQUAD   |   TIMING / TECH / BOWL",19,Color("40e4e0"))
 	var scroll = ScrollContainer.new()
+	squad_scroll = scroll
+	configure_scroll(scroll)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	left.add_child(scroll)
 	var list = VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	list.add_theme_constant_override("separation", 5)
 	scroll.add_child(list)
 	for i in range(roster.size()):
 		var p: Dictionary = roster[i]
 		var b = button(list,"%s  %s  %s   %d / %d / %d" % ["✓" if i in xi else "+",p.name,p.role,p.timing,p.technique,p.skill],toggle_player.bind(i))
+		b.custom_minimum_size.y = 48
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.mouse_force_pass_scroll_events = true
 		if i in xi: b.modulate = Color("9be4e3")
 	var right = VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(right)
 	label(right,"FINAL XI  (%d/11) • batting order" % xi.size(),20,Color("40e4e0"))
 	var order_scroll = ScrollContainer.new()
+	xi_scroll = order_scroll
+	configure_scroll(order_scroll)
 	order_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	right.add_child(order_scroll)
 	var order = VBoxContainer.new()
 	order.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	order.mouse_filter = Control.MOUSE_FILTER_PASS
+	order.add_theme_constant_override("separation", 5)
 	order_scroll.add_child(order)
 	for i in range(xi.size()):
 		var id: int = xi[i]
 		var b = button(order,"%02d  %s  %s%s" % [i+1,roster[id].name,"(C)" if id==captain else ""," (WK)" if id==keeper else ""],select_player.bind(id))
+		b.custom_minimum_size.y = 48
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		b.mouse_force_pass_scroll_events = true
 		if id == picked: b.modulate = Color("ffb15b")
 	var tools = HBoxContainer.new()
 	right.add_child(tools)
@@ -116,23 +136,42 @@ func rebuild():
 	button(footer,"BACK",func(): back.emit())
 	var next = button(footer,"CONFIRM PLAYING XI",confirm)
 	next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	call_deferred("restore_scroll", scroll, order_scroll)
+
+func configure_scroll(scroll: ScrollContainer) -> void:
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
+	scroll.follow_focus = false
+	scroll.scroll_deadzone = 12
+	scroll.clip_contents = true
+	scroll.custom_minimum_size = Vector2(0, 120)
+	var bar = scroll.get_v_scroll_bar()
+	bar.custom_minimum_size.x = 16
+
+func restore_scroll(available: ScrollContainer, final_xi: ScrollContainer) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(available) and available == squad_scroll:
+		available.scroll_vertical = squad_offset
+	if is_instance_valid(final_xi) and final_xi == xi_scroll:
+		final_xi.scroll_vertical = xi_offset
 func toggle_player(i: int):
-	picked = i
 	if i in xi:
-		xi.erase(i)
-		if captain == i: captain = -1
-		if keeper == i: keeper = -1
-	elif xi.size() < 11:
-		xi.append(i)
-	else:
-		status = "Remove a player before adding another."
-		rebuild()
+		select_player(i)
 		return
-	status = ""
+	var pos = xi.find(picked)
+	if pos < 0:
+		status = "Select a Playing XI player first."
+	else:
+		var old = picked
+		xi[pos] = i
+		if captain == old: captain = i
+		if keeper == old: keeper = i if roster[i].role == "WK" else -1
+		picked = i
+		status = "Player swapped. Check captain and keeper before confirming."
 	rebuild()
 func select_player(i: int):
 	picked = i
-	status = ""
+	status = "Select a reserve to replace this player, or use UP / DOWN."
 	rebuild()
 func move(delta: int):
 	var pos = xi.find(picked)
