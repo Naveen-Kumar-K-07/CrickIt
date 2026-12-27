@@ -962,6 +962,7 @@ func show_victory_screen() -> void:
 	menu_action(layout,"EXIT TO MAIN MENU",request_menu_exit,true)
 
 func show_player_selection(is_batter: bool) -> void:
+	if selection.get("mode","")=="PRACTICE": return
 	if score.completed or is_instance_valid(selection_overlay): return
 	selection_overlay=overlay_screen()
 	selection_overlay.z_index=110

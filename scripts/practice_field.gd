@@ -30,6 +30,9 @@ func _ready() -> void:
 	selection={"mode":"PRACTICE","league":"International","home":"IND","away":"AUS","home_name":"Training XI","away_name":"Practice opponent","playing_xi":human,"opponent_xi":cpu,"settings":{"overs":6,"difficulty":c.difficulty,"pitch":c.pitch,"time":"Evening","stadium":"Practice ground","shot_assist":c.shot_assist},"toss":{"batting_first":"IND" if c.mode=="Batting" else "AUS"}}
 	super._ready()
 	non_striker.visible=false
+	field.practice_mode=true
+	bowler_picker.hide()
+	bowler_picker.get_parent().hide()
 	card_button.text="STATS"
 	target_title=text_at(self,"",Vector2(480,239),20,Color("ffcf65"))
 	coach_title=text_at(self,"",Vector2(480,329),16,Color("d2eef9"))
@@ -50,7 +53,7 @@ func update_bowler_options() -> void:
 func refresh_score() -> void:
 	var n=session.entries.size()
 	score_title.text="PRACTICE   %d/%d" % [n,session.config.attempts]
-	over_title.text="Runs %d  •  %s %d" % [session.runs,"Dismissals" if batting else "Wickets",session.wickets]
+	over_title.text=("Runs %d" if batting else "Runs conceded %d") % session.runs
 	striker_title.text="Correct shots: %d" % session.correct if batting else "Target hits: %d" % session.correct
 	non_striker_title.text="Perfect timing: %d" % session.perfect if batting else "Legal: %d  •  Landed: %d" % [session.legal,session.landings]
 	chase_title.text="Best streak: %d" % session.best_streak
@@ -116,7 +119,7 @@ func apply_outcome() -> void:
 	refresh_score()
 	score_index=int(result.final_zone)
 	if batting:
-		result_title.text="WICKET" if result.wicket else "%d RUN%s" % [result.runs,"" if result.runs==1 else "S"]
+		result_title.text="DOT BALL" if result.runs==0 else "%d RUN%s" % [result.runs,"" if result.runs==1 else "S"]
 		status.text="%s • %s" % [str(result.reason),str(result.coach)]
 		last_coach="Contact: %.0f ms early • %s" % [result.remaining_ms,"correct shot" if result.correct else "wrong shot"] if float(result.remaining_ms)>=0 else "No shot selected"
 	else:
@@ -124,7 +127,7 @@ func apply_outcome() -> void:
 		status.text=str(result.coach)
 		last_coach="Release accuracy: %d%%  •  %s  •  %d runs conceded" % [roundi(float(result.accuracy)*100.0),str(result.kind).capitalize(),result.total]
 	coach_title.text=last_coach
-	result_title.add_theme_color_override("font_color",Color("ffcf65") if (result.correct if not batting else not result.wicket) else Color("ff665d"))
+	result_title.add_theme_color_override("font_color",Color("ffcf65") if (result.correct if not batting else result.runs>0) else Color("ff665d"))
 	set_batter_pose(miss_texture if result.wicket or int(result.runs)==0 or shot_index<0 else shot_textures[shot_index])
 	strike_position=delivery.ball_position
 	result_active=true

@@ -12,6 +12,7 @@ var ball_position = Vector2(1020, 370)
 var ball_visible = false
 var assist = true
 var broken_stumps = false
+var practice_mode = false
 
 func set_highlights(length_index: int, score_index: int) -> void:
 	active_length = length_index
@@ -59,7 +60,7 @@ func _draw() -> void:
 		pts.append(pts[0])
 		draw_polyline(pts,Color(0.93,0.97,1,0.9 if i==active_score else 0.42),2.0,true)
 		var mid = center + Vector2.from_angle((a+b)/2)*radius
-		var s: String = SCORE_NAMES[i]
+		var s: String = "0" if practice_mode and i==0 else SCORE_NAMES[i]
 		var extent = font.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,30)
 		draw_string(font,mid+Vector2(-extent.x/2,10),s,HORIZONTAL_ALIGNMENT_LEFT,-1,30,Color(1,1,1,0.95 if i==active_score else 0.65))
 		if i == active_score:

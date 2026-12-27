@@ -149,7 +149,9 @@ func configure_scroll(scroll: ScrollContainer) -> void:
 	bar.custom_minimum_size.x = 16
 
 func restore_scroll(available: ScrollContainer, final_xi: ScrollContainer) -> void:
+	if not is_inside_tree(): return
 	await get_tree().process_frame
+	if not is_inside_tree(): return
 	if is_instance_valid(available) and available == squad_scroll:
 		available.scroll_vertical = squad_offset
 	if is_instance_valid(final_xi) and final_xi == xi_scroll:

@@ -89,7 +89,7 @@ func build_setup() -> void:
 	right.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	row.add_child(right)
 	label_at(right,"HOW TO PRACTICE",22,Color("40e4e0"))
-	var tip=label_at(right,"Batting: choose the matching shot and hit the upper timing zones.\n\nBowling: select the requested length and release in the green centre.\n\nEvery attempt counts, even a miss, wide or no-ball.",20)
+	var tip=label_at(right,"Batting: choose the matching shot and hit the upper timing zones.\n\nBowling: select the requested length and release in the green centre.\n\nEvery attempt counts, even a miss, wide or no-ball. No wickets or player changes in practice.",20)
 	tip.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	tip.custom_minimum_size.x=420
 	label_at(right,"RECENT COMPLETED DRILLS",20,Color("40e4e0"))
@@ -122,7 +122,7 @@ func build_result() -> void:
 	var batting: bool=summary.config.mode=="Batting"
 	var n=summary.attempts
 	label_at(root,"%s • %s • %s • %d deliveries" % [summary.config.mode,summary.config.drill,summary.config.difficulty,n],22)
-	label_at(root,"%d RUNS  |  %d DISMISSALS" % [summary.runs,summary.wickets] if batting else "%d / %d TARGET HITS" % [summary.successes,n],38,Color("ffcf65"))
+	label_at(root,"%d RUNS" % summary.runs if batting else "%d / %d TARGET HITS" % [summary.successes,n],38,Color("ffcf65"))
 	var stats=HBoxContainer.new()
 	root.add_child(stats)
 	var values=[["Correct shots",summary.correct],["Perfect timing",summary.perfect],["Best streak",summary.best_streak]] if batting else [["Legal deliveries",summary.legal],["Target landings",summary.landings],["Release accuracy",str(summary.accuracy)+"%"],["Best streak",summary.best_streak]]

@@ -65,6 +65,10 @@ func next_length() -> int:
 func record_batting(length: int,shot: int,zone: int,remaining_ms: float) -> Dictionary:
 	if complete or config.mode!="Batting" or length!=target or length<0 or length>2: return {}
 	var o=Batting.resolve(length,shot,zone)
+	# Training treats any would-be dismissal as a dot ball, never a wicket.
+	if o.wicket:
+		o.wicket=false
+		o.reason="Missed shot • dot ball" if shot<0 else ("Wrong shot • dot ball" if shot!=length else "Poor timing • dot ball")
 	var right=shot==length
 	var timed=shot>=0 and int(o.raw_zone)==4
 	o.kind="legal"
@@ -75,7 +79,6 @@ func record_batting(length: int,shot: int,zone: int,remaining_ms: float) -> Dict
 	o.remaining_ms=remaining_ms if shot>=0 else -1.0
 	o.coach="Use "+Batting.SHOT_NAMES[length]+" for "+LENGTHS[length].to_lower()+" length." if not right else ("Excellent timing." if timed else "Wait for the upper timing zones before striking.")
 	runs+=int(o.runs)
-	wickets+=int(o.wicket)
 	legal+=1
 	correct+=int(right)
 	perfect+=int(timed)
@@ -86,6 +89,7 @@ func record_bowling(intended: int,position: float,proposed: Dictionary) -> Dicti
 	if complete or config.mode!="Bowling" or intended<0 or intended>2 or not is_finite(position): return {}
 	var plan=AI.accuracy_result(intended,position,str(config.difficulty))
 	var o=proposed.duplicate(true)
+	o.wicket=false
 	var is_legal=plan.kind=="legal"
 	var release_good=absf(float(plan.accuracy)-0.5)<=AI.accuracy_window(str(config.difficulty))
 	var lands=is_legal and int(plan.length)==target
@@ -110,7 +114,6 @@ func record_bowling(intended: int,position: float,proposed: Dictionary) -> Dicti
 	o.coach="Target hit. Keep that release." if success else ("Choose "+LENGTHS[target].to_lower()+" length." if intended!=target else "Tap release nearer the green centre.")
 	o.reason=str(plan.label)
 	runs+=int(o.total)
-	wickets+=int(o.get("wicket",false))
 	correct+=int(success)
 	perfect+=int(o.perfect)
 	legal+=int(is_legal)
